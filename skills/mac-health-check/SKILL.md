@@ -1,4 +1,4 @@
----
+[---
 name: "mac-health-check"
 description: "當使用者說電腦（M1 MacBook Pro 2020, 8GB 統一記憶體）變頓、風扇很吵、想清電腦、查資源佔用、清硬碟垃圾、清快取、硬碟空間突然變少、查 CPU/記憶體、清除已刪除 App 的殘留檔案與權限設定、或想做完整健康檢查時使用；取代 mac-resource-cleanup。"
 ---
@@ -235,4 +235,4 @@ uptime; pmset -g batt | head -n 2; system_profiler SPPowerDataType 2>/dev/null |
 
 ## 回報格式（總則）
 
-用繁體中文，簡潔直接，不要套用制式條列報告格式，除非資訊量大到非用列點不可。清楚講：發現了什麼、佔多少空間/資源、判斷是不是垃圾、建議怎麼處理、由誰執行（我或使用者）。數字標明來源（活動監視器、系統設定、Finder，或使用者貼回的 Terminal／mo 輸出），避免使用者搞混來源。
+用繁體中文，簡潔直接，不要套用制式條列報告格式，除非資訊量大到非用列點不可。清楚講：發現了什麼、佔多少空間/資源、判斷是不是垃圾、建議怎麼處理、由誰執行（我或使用者）。數字標明來源（活動監視器、系統設定、Finder，或使用者貼回的 Terminal／mo 輸出），避免使用者搞混來源。](https://github.com/TK-Duck-YY/claude-code/blob/main/skills/mac-health-check/SKILL.md)
