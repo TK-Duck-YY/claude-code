@@ -65,3 +65,13 @@
 **放棄的選項**：
 - 維持原規則、每次由擁有者手動合併（操作較繁瑣）。
 - 開放低風險修改（錯字、README 目錄）免同意自動合併（尚待擁有者決定，暫不納入）。
+
+## 2026-12-03 mac-health-check 補上硬碟空間實測結論（修改者：Claude）
+
+**決定**：Claude 的 vm_bundles 不再建議手動刪除，只在超過 15 GB 時提醒；Spotlight `DocumentProcessing` 膨脹改為固定處理流程（使用者丟垃圾桶並清空）；新增 Chrome 裝置端 AI 模型（約 4.3 GB）為可釋放項目；註明 Finder 顯示的 OneDrive 大小是假象；`resolve_access` 改用 bundle ID，選單路徑改為中文介面。
+
+**原因**：vm_bundles 刪除後隔天就自動重新下載回約 11 GB；Spotlight 暫存已第三次膨脹，清除後 8.79 → 2.29 GB；關閉 Chrome 裝置端 AI 後 Chrome 資料夾 6.89 → 2.62 GB，且不影響雲端的「問問 Gemini」；用英文 App 名稱申請存取會失敗。
+
+**放棄的選項**：
+- 定期刪除 vm_bundles：刪了會立刻重新下載，徒增流量。
+- 直接刪除 Chrome 的 OptGuideOnDeviceModel 資料夾：會重新下載，必須從 Chrome 設定關閉。

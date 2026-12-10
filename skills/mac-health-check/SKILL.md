@@ -23,6 +23,10 @@ description: "當使用者說電腦（M1 MacBook Pro 2020, 8GB 統一記憶體�
 
 開始前用 `computer_resolve_access` → `computer_request_access` 一次申請活動監視器、系統設定、Finder（第三部分需要時再加「系統資訊」）。使用者偏好背景模式：一律用 `computer_app_*`，不拿整個螢幕。
 
+**`computer_resolve_access` 一律傳 bundle ID**（2026-12-03 實測：傳「Activity Monitor」「System Settings」等名稱會回 notInstalled，Finder 也不會出現在結果裡）：`com.apple.ActivityMonitor`（活動監視器）、`com.apple.systempreferences`（系統設定）、`com.apple.finder`（Finder）。
+
+**系統是繁體中文介面**：選單與按鈕名稱用中文，例如 Finder 是「前往 → 資源庫」「前往 → 下載項目」；系統設定是「一般 → 儲存空間」。
+
 ---
 
 ## 第一部分：CPU / 記憶體（活動監視器）
@@ -39,17 +43,23 @@ description: "當使用者說電腦（M1 MacBook Pro 2020, 8GB 統一記憶體�
 
 ## 第二部分：硬碟空間
 
-1. 系統設定：`computer_app_menu` 走「View → General」，點「Storage」。剛打開會顯示「Calculating…」，等幾秒再截一次圖。記下總容量、已用、可用與各分類（應用程式、macOS、系統資料等），判斷哪些是正常佔用。
-2. Finder：`computer_app_menu` 走「Go → Library」開啟資源庫（Go 選單的固定項目在背景可用；**不要用「前往檔案夾」**，見文末「背景操作的已知限制」）。切成列表檢視，點「Size」欄位標題由大到小排序，點資料夾左邊的展開三角形看第二層，依序看：
-   - `Metadata`（Spotlight 索引）：正常約 1–2 GB。2026-11-05 與 11-16 兩次都膨脹到約 46 GB，主要在底下的 `DocumentProcessing`。超過 10 GB 就回報，處理方式由使用者決定。
+1. 系統設定：開啟後預設停在「一般」頁（中文介面的「顯示方式」選單沒有「一般」可選），直接點右側的「儲存空間」。剛打開會顯示「計算中⋯」，等幾秒再截一次圖。點「應用程式」右邊的 ⓘ 可看各 App 大小與「上一次取用」日期，用來找少用的大型 App（看完按「完成」關閉）。記下總容量、已用、可用與各分類（應用程式、macOS、系統資料等），判斷哪些是正常佔用。
+2. Finder：`computer_app_menu` 走「前往 → 資源庫」開啟資源庫（前往選單的固定項目在背景可用；**不要用「前往檔案夾」**，見文末「背景操作的已知限制」）。切成列表檢視，點「Size」欄位標題由大到小排序，點資料夾左邊的展開三角形看第二層，依序看：
+   - `Metadata`（Spotlight 索引）：正常約 1–2 GB。已膨脹三次：2026-11-05 與 11-16 約 46 GB、12-03 約 8.8 GB，每次都在 `Metadata/CoreSpotlight/DocumentProcessing`。超過 5 GB 就展開確認並回報。**有效處理流程（12-03 實測，8.79 → 2.29 GB）**：我在 Finder 展開到 `Metadata › CoreSpotlight › DocumentProcessing` → 使用者自己右鍵「丟到垃圾桶」（可能要密碼／Touch ID）→ **一定要提醒清空垃圾桶**（11-05 那次沒清空，可用空間幾乎沒增加）。這是 Spotlight 處理文件內容的暫存，系統會自己重建，不會遺失檔案；但會反覆膨脹，根本原因尚未查明。
+   - `Application Support/Google/Chrome/OptGuideOnDeviceModel`（Chrome 裝置端 AI 模型 Gemini Nano，約 4.3 GB）：使用者要騰空間時建議關閉。做法由使用者在 Chrome 操作：`chrome://settings/ai` →「裝置端 AI」開關關閉，模型會立即自動移除（12-03 實測 Chrome 資料夾 6.89 → 2.62 GB）。影響：失去「幫我撰寫」、裝置端詐騙偵測、網頁摘要等本機 AI 功能；**不影響「問問 Gemini」（Chrome 內建 Gemini，雲端執行）**。直接刪資料夾無效，會重新下載。使用者的 Chrome 顯示「由貴機構所管理」，若開關是灰的或之後自己打開，代表被公司政策鎖住，放棄這項。
+   - `Containers` 裡的「郵件」（約 7 GB）＋ `Mail`（約 3 GB）是郵件與附件的本機副本；要減量得先了解使用者的郵件帳號與用法，不主動建議刪除。
    - `Application Support`、`Containers`、`Group Containers`（OneDrive、Dropbox 等雲端同步軟體常在這裡堆積本機快取）、`Caches`、`CloudStorage`。
-   - Downloads 用「Go → Downloads」。
+   - Downloads 用「前往 → 下載項目」。
    看到已刪除 App 的資料夾時，記下來交給 Path C。
-3. `~/Library/Application Support/Claude`（約 15 GB，含 vm_bundles）是 Cowork / Claude Code 沙盒環境的核心，不是垃圾，絕對不要建議刪除。
+3. `~/Library/Application Support/Claude`（約 14–15 GB，含 vm_bundles）是 Cowork / Claude Code 沙盒環境的核心，不是垃圾，絕對不要建議刪除。
+   - `vm_bundles`（Cowork 本機 VM 映像檔，Claude 設定「儲存空間」面板裡叫「工作區圖片」）平常約 11–12 GB 屬正常。**手動刪除無效**：2026-11-18 整個刪掉後，11-19 桌面版一開就自動重新下載回 11 GB。所以只在**超過 15 GB**（映像檔只增不減、異常膨脹）時才提醒，處理方式是請使用者完全結束 Claude（⌘Q）後把 `vm_bundles` 移到垃圾桶。查大小請使用者在 Terminal 跑 `du -sh ~/Library/Application\ Support/Claude/vm_bundles`（這個資料夾是受保護位置，我讀不到）。
+   - 舊的 Claude Code 工作階段（`claude-code-sessions` 約 0.36 GB）請使用者在 Claude 設定的「儲存空間」面板清除，不要手動刪。
 4. OneDrive 本機快取異常肥大時：
    - 不要用 `request_access` 開 OneDrive App（系統辨識不到這個 App 名稱）。
    - 指導使用者自己操作：選單列 OneDrive 雲朵圖示 →「...」→「設定」→「同步與備份」→「進階」→「檔案隨選 (建議)」裡的「釋出空間」。安全、可逆（檔案還在雲端），背景處理要幾分鐘到幾十分鐘，提醒使用者之後回頭確認可用空間。
    - 不要建議使用者手動進 Group Containers 刪東西，會弄壞 OneDrive 同步資料庫。
+   - **Finder 顯示的 `CloudStorage/OneDrive` 大小是假象**：釋出空間後仍顯示約 11.4 GB（11-05 與 12-03 都一樣），因為 Finder 算的是檔案原本的大小，包含只在雲端的佔位檔。不要用它判斷有沒有釋出；要確認實際用量，請使用者在 Terminal 跑 `du -sh ~/Library/CloudStorage/OneDrive*`。
+5. **清完後可用空間沒有立刻增加**：12-03 刪除約 10.8 GB，Finder 可用空間只增加約 4.8 GB。可能是 Time Machine 本機快照暫時保留了刪掉的檔案（未證實），提醒使用者隔天再看一次，不要當成清理失敗。
 
 ## 第三部分：電池與維護
 
@@ -185,7 +195,7 @@ uptime; pmset -g batt | head -n 2; system_profiler SPPowerDataType 2>/dev/null |
 
 - **一般位置**（Preferences、WebKit、HTTPStorages、Application Scripts 等）：`device_request_delete_permission`（只列需要的資料夾根目錄）→ device_bash `rm -rf` 逐項刪除，每項回報 DELETED／FAILED／MISSING → 再搜一次確認歸零。
 - **保護區**（Application Support、Containers、Group Containers）——**背景方法，2026-11-16 實測可行，優先使用**：
-  1. `computer_app_menu` 走「Go → Library」。
+  1. `computer_app_menu` 走「前往 → 資源庫」。
   2. 依需要點「Name」或「Size」欄位排序；點資料夾左邊的展開三角形（優先用 `element_index`）。Containers 有一千多項，展開後等右下角轉圈消失再截圖。Group Containers 裡以 `.app` 結尾的項目會顯示成種類「Application」、不顯示副檔名。
   3. 用 `computer_app_scroll` 捲到目標列，點那一列的**日期欄位附近**讓它選取（不要點名稱文字，以免進入改名）。
   4. 用 `computer_app_zoom` 放大視窗底部路徑列，確認是 `Library › <上層> › <目標>` 且名稱完全相符。
