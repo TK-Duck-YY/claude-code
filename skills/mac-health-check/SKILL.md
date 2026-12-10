@@ -1,4 +1,4 @@
-[---
+---
 name: "mac-health-check"
 description: "當使用者說電腦（M1 MacBook Pro 2020, 8GB 統一記憶體）變頓、風扇很吵、想清電腦、查資源佔用、清硬碟垃圾、清快取、硬碟空間突然變少、查 CPU/記憶體、清除已刪除 App 的殘留檔案與權限設定、或想做完整健康檢查時使用；取代 mac-resource-cleanup。"
 ---
@@ -18,6 +18,17 @@ description: "當使用者說電腦（M1 MacBook Pro 2020, 8GB 統一記憶體�
 - **computer-use 背景工具（`computer_app_*`）**：看與操作活動監視器、系統設定、系統資訊、Finder；Path C 保護區的刪除也靠它。限制：Terminal 是 click 層級，不能打字；瀏覽器唯讀。
 - **device_bash**：在 Linux 虛擬機裡讀寫使用者授權的資料夾（`~/Library` 等），適合用 `ls`、`du`、`rm` 掃描與刪除殘留。**不能**執行 macOS 指令（`pmset`、`system_profiler`、`mo`、`brew` 都跑不了），也看不到 `/Applications`。
 - **使用者自己在 Terminal（或 Claude Code）執行**：只有 macOS 指令才拿得到的數據、mo、brew。我列出完整指令讓他複製貼上，再解讀他貼回的結果。不要嘗試用 computer-use 在 Terminal 打字。
+
+**在 Claude Code（桌面版 Code 分頁）執行時（2026-12-09 實測）**：Bash 直接跑在 macOS 上，不是 Linux 虛擬機，所以上面「使用者自己執行」那類唯讀指令由我直接跑，不必請使用者貼回。三個部分都能只靠 Bash 完成，不需要 computer-use：
+```
+sw_vers; sysctl -n hw.model; uptime; memory_pressure | tail -n 3; sysctl vm.swapusage
+top -l 2 -n 0 -s 1 | grep -E "CPU usage|PhysMem" | tail -n 2; ps -Ao pcpu,pmem,rss,comm -r | head -n 12
+ps -Ao pid,etime,time,comm | awk '$4 ~ /(^|\/)claude$/'            # 殘留小寫 claude 程序
+df -h / /System/Volumes/Data; du -sh ~/Library/{"Application Support",Caches,CloudStorage} ~/Downloads ~/.Trash
+pmset -g batt | head -n 2; system_profiler SPPowerDataType | grep -Ei "Cycle Count|Condition|Maximum Capacity"; diskutil info / | grep -i SMART
+softwareupdate -l; tmutil listlocalsnapshots /; ls ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons
+```
+限制：`Metadata`、`Mail`、`Containers`、`Cookies` 受 macOS 保護，`du` 會讀到 32K／48M 這種假數字或直接被擋；這幾項要用 Finder 看，看不到就標「沒取得」，不要用假數字評分。
 
 流程：第一部分 CPU／記憶體 → 第二部分 硬碟 → 第三部分 電池與維護 → 評分回報 → 完整健檢時一併做 Path C 的殘留盤點。使用者只要清殘留時直接走 Path C。
 
@@ -220,10 +231,43 @@ uptime; pmset -g batt | head -n 2; system_profiler SPPowerDataType 2>/dev/null |
 - 小寫 `claude` 是 Claude Code 指令列程式，大寫 `Claude` 是桌面 App，兩者不同、不能當重複刪。
 - 黑色 exec 圖示＝指令列執行檔；灰色格狀圖示＝沒有圖示或原檔已找不到。
 
+### C6. 在 Claude Code 執行 Path C（2026-12-09 實測，取代 C2／C4 的 device_bash 與 Finder 點選）
+
+Bash 直接跑在 macOS 上，看得到 `/Applications`，也讀得到 `Application Support`、`LaunchAgents`，所以整套流程不需要 computer-use。
+
+1. **讀清冊（C0）**：先讀 `App更新檢查/MEMORY.md` 末段（確認排程狀態；2026-12-08 起排程已停用、改手動，`generated_at` 舊了就請使用者雙擊「檢查App更新.app」）。取出仍處於移除狀態的 App：
+   ```
+   python3 - <<'EOF'
+   import json; rem={}
+   for l in open('inventory_changes.jsonl'):
+       r=json.loads(l); k=r.get('bundle_id') or r.get('name')
+       if r['change']=='removed': rem[k]=r
+       elif r['change']=='added' and k in rem: rem.pop(k)
+   for k,r in rem.items(): print(r['date'][:10], r.get('name'), k)
+   EOF
+   ```
+   再用 `find ~/Library/<各子資料夾> -maxdepth 1 -iname "*<關鍵字>*"` 加 `du -sh`、`stat -f %Sm` 掃殘留，家目錄的 `~/.<app>` 一起查。
+2. **全面盤點（C0.4）**：用 Python 把 `inventory.json` 每個 App 的 bundle_id、廠商前綴（前兩段）、第二段、名稱中 4 字以上的字詞當關鍵字，列出 `~/Library` 各子資料夾中名稱對不上任何關鍵字的項目（略過 `com.apple`、`group.com.apple`、`systemgroup`、開頭是點的）。`Application Scripts` 裡的 UUID 資料夾是系統 extension，略過。比對很寬鬆，`Containers` 一千多項幾乎都會被比中，**對上不代表一定有主人，對不上也只是線索**。
+3. **查擁有者**：每一項都要看內容與日期，不要只看名稱：
+   - `find <路徑> -maxdepth 2 | head`、`defaults read <plist>` 看裡面寫什麼；`stat -f %Sm` 看最後修改日期，**同一天建立的項目常屬於同一個 App**。
+   - 安裝檢查：`ls -d /Applications/<名稱>*.app`；`mdfind "kMDItemCFBundleIdentifier == '<bundle id>'"`；`mdfind "kMDItemContentType == 'com.apple.application-bundle'" | grep -i <關鍵字>`（找得到藏在 `/Library/Application Support/<廠商>/` 裡的 .app）。
+   - 已確認的對照：`segment/oai` → OpenAI／ChatGPT 的使用統計；`UI Launcher` → Autodesk Access（`/Library/Application Support/Autodesk/AdODIS/.../ui-launcher`），保留；`cloud-code` → Antigravity；`CCTClearcutLogger`、`GIPPseudonymousID` → Google；`UBF8T346G9.*` → Microsoft Office 的開發者 Team ID，保留；`AdSSO-v2`、`~/.flexlmrc` → Autodesk；`~/.perplexity-local-browser.sock` → Perplexity／Comet；`Arc`、`BraveSoftware`、`Vivaldi`、`com.operasoftware.Opera` 同一天建立且都是空的 → 某個 App 的「匯入瀏覽器資料」功能順手建的空殼。
+4. **列清單（C3）**分三組：A＝確定殘留（擁有者沒裝）、B＝空殼或找不到擁有者（附大小、日期、「擁有者不明」）、C＝查過要保留（說明屬於誰）。附上沒查到的範圍（`Cookies` 讀不到、`Containers` 只比對名稱）。B 組依 Path C 禁區規則只列不刪，**使用者明確說要刪才移到垃圾桶**。
+5. **刪除一律移到垃圾桶、可復原**，用 Finder 執行（等同右鍵「丟到垃圾桶」，垃圾桶裡可「放回原處」）：
+   ```
+   for p in "<路徑1>" "<路徑2>"; do
+     [ -e "$p" ] && { osascript -e "tell application \"Finder\" to delete (POSIX file \"$p\" as alias)" >/dev/null 2>&1 && echo "TRASHED $p" || echo "FAILED $p"; } || echo "MISSING $p"
+   done
+   ```
+   - `Application Support`、`Preferences`、`HTTPStorages`、家目錄的點資料夾都能這樣移。
+   - **socket 檔（`srw-------`，例如 `.sock`）Finder 會失敗**：先 `lsof <路徑>` 確認沒有程式在用，再 `mv <路徑> ~/.Trash/`。
+   - **受 macOS 保護的瀏覽器資料夾**（例如 `BraveSoftware/Brave-Browser`）`ls` 是 `Operation not permitted`、Finder 回 -5000「沒有所需的權限」：不要硬試，請使用者自己在 Finder 右鍵「丟到垃圾桶」。
+   - 刪完用 `[ -e "$p" ] && echo STILL || echo GONE` 逐項確認，回報 TRASHED／FAILED 與原因，提醒觀察一兩天再自己清空垃圾桶；擁有者不明的項目（例如 20 MB 的 `multimodal-models/ai-coustics` 語音模型）要點名「出問題就從垃圾桶放回」。
+
 ### Path C 禁區
 - `~/Library/Application Support/Claude`（含 vm_bundles）、`Claude-3p`、`~/.claude`、`~/.local`（Claude Code）、`~/.grokbot` 與 `grok-bot-computer-use`、使用者自製的 `com.<user>.*`（`~/Applications/改寫.app`、`翻譯.app`、`com.<user>.appupdatecheck.plist`、`~/Documents/Claude/App更新檢查`）一律不動。
 - 仍在使用的 App 的資料（例如 AutoCAD 2026 的 `com.autodesk.*`、`Application Support/Autodesk`、`AdSSO-v2`）與仍在使用的廠商的共用資料不動。
-- 不確定屬於哪個 App 的項目只列出、不刪。
+- 不確定屬於哪個 App 的項目只列出、不刪；使用者看過清單後明確說要刪，才移到垃圾桶（不永久刪除）。
 
 ---
 
@@ -245,4 +289,4 @@ uptime; pmset -g batt | head -n 2; system_profiler SPPowerDataType 2>/dev/null |
 
 ## 回報格式（總則）
 
-用繁體中文，簡潔直接，不要套用制式條列報告格式，除非資訊量大到非用列點不可。清楚講：發現了什麼、佔多少空間/資源、判斷是不是垃圾、建議怎麼處理、由誰執行（我或使用者）。數字標明來源（活動監視器、系統設定、Finder，或使用者貼回的 Terminal／mo 輸出），避免使用者搞混來源。](https://github.com/TK-Duck-YY/claude-code/blob/main/skills/mac-health-check/SKILL.md)
+用繁體中文，簡潔直接，不要套用制式條列報告格式，除非資訊量大到非用列點不可。清楚講：發現了什麼、佔多少空間/資源、判斷是不是垃圾、建議怎麼處理、由誰執行（我或使用者）。數字標明來源（活動監視器、系統設定、Finder，或使用者貼回的 Terminal／mo 輸出），避免使用者搞混來源。
