@@ -110,6 +110,17 @@ softwareupdate -l; tmutil listlocalsnapshots /; ls ~/Library/LaunchAgents /Libra
 
 開機項目看 Finder 裡的 `~/Library/LaunchAgents`（展開三角形）；屬於已刪除 App 的項目列入 Path C。
 
+**在 Claude Code 執行時，只計算「啟用中」的項目（2026-12-15 實測）**：資料夾裡有 plist 不代表會常駐。把下面存成檔案用 `bash` 執行（唯讀，不需要 sudo）：
+```
+launchctl print-disabled gui/$(id -u) > disabled.txt; launchctl print-disabled system >> disabled.txt
+for f in ~/Library/LaunchAgents/*.plist /Library/LaunchAgents/*.plist /Library/LaunchDaemons/*.plist; do
+  L=$(plutil -extract Label raw "$f" 2>/dev/null) || { echo "空殼 $f"; continue; }
+  grep -qF "\"$L\" => disabled" disabled.txt && echo "停用 $L" || echo "啟用 $L"
+done
+```
+- 「停用」與「空殼」（內容是 `{}`，例如 Google 舊更新程式 `com.google.keystone.*`）不計入評分，也不建議使用者去關。
+- 教訓：2026-12-09 到 12-11 只數檔案，回報「20 個第三方常駐程式」並建議關閉 AnyDesk；實際啟用 12 個、停用 4 個（含 AnyDesk）、空殼 4 個。
+
 ## 回報格式
 
 ```
