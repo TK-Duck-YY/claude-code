@@ -204,10 +204,14 @@ uptime; pmset -g batt | head -n 2; system_profiler SPPowerDataType 2>/dev/null |
 每次走 Path C（或完整健檢）時：
 1. 申請該資料夾的存取權（唯讀），讀這兩個檔。檔案不存在代表排程還沒跑過新版，請使用者先執行一次「檢查App更新.app」。
 2. `generated_at` 超過 7 天代表排程可能沒在跑，提醒使用者。
-3. **已移除的 App**：取 `change` = `removed` 的項目（之後又出現同一 `bundle_id` 的 `added` 代表重新安裝，跳過），用 `bundle_id` 與廠商前綴去 C2 掃描殘留。同一筆紀錄下次還會出現，掃不到殘留就回報「已清乾淨」。
+3. **已移除的 App**：取 `change` = `removed` 的項目（之後又出現同一 `bundle_id` 的 `added` 代表重新安裝，跳過），再扣掉同資料夾 `residue_cleared.jsonl` 已記錄的，剩下的才用 `bundle_id` 與廠商前綴去 C2 掃描殘留。
+   - **已確認乾淨的不再重查（2026-12-17 決定）**：比對 `key`（`bundle_id`，沒有就用 `name`）＋`removed_date`（變動紀錄的 `date`），兩者都相同就跳過，**不掃描，也不在回報中提到**。重新安裝後又移除會產生新的 `date`，自然會再查一次。
+   - 掃不到殘留，或殘留清完、再掃一次歸零後，附加一行（需要該資料夾的寫入授權）：`{"key": "<bundle_id 或 name>", "name": "<name>", "removed_date": "<該筆 removed 的 date>", "cleared_at": "YYYY-MM-DD", "result": "clean"}`。這一次回報「已清乾淨」，之後不再提。
+   - 只寫確實查完的：有位置讀不到、或還有殘留沒處理，就不記，下次再查。
+   - 所有紀錄都已確認時，回報寫一句「沒有新移除的 App」即可。
 4. **全面盤點（補充）**：把 `~/Library` 各子資料夾（Application Support、Containers、Group Containers、Preferences、Caches、HTTPStorages、LaunchAgents 等）裡的名稱，對照 `inventory.json` 的 `bundle_id` 與廠商前綴，找不到主人的列為「疑似殘留」。`com.apple.*` 與系統項目、C1 的共用資料、Path C 禁區略過。**「疑似殘留」一律列清單請使用者確認，不自動刪。**
 5. **清冊仍有盲點**：2026-11-16 前只掃往下一層，漏了 AutoCAD 2026（`應用程式/Autodesk/AutoCAD 2026/`）與中華電信憑證元件 CHTSCTokenApp（`~/Library/HiPKILocalSignServer`），已擴大範圍修正。現在仍看不到的：應用程式資料夾第四層以下、`~/Library` 第二層以下（例如 `Application Support/<廠商>/xxx.app`）、跳過清單裡的資料夾、其他位置。所以 **「清冊上沒有」只是線索，不是證據**，每一組都要過 C1 的安裝檢查。
-6. 不要修改這兩個檔案，它們由程式管理。
+6. 不要修改 `inventory.json` 與 `inventory_changes.jsonl`，它們由程式管理。`residue_cleared.jsonl` 由本 skill 維護，只附加、不改舊行。
 
 ### C1. 判斷擁有者是否還在用
 
@@ -271,15 +275,19 @@ uptime; pmset -g batt | head -n 2; system_profiler SPPowerDataType 2>/dev/null |
 
 Bash 直接跑在 macOS 上，看得到 `/Applications`，也讀得到 `Application Support`、`LaunchAgents`，所以整套流程不需要 computer-use。
 
-1. **讀清冊（C0）**：先讀 `App更新檢查/MEMORY.md` 末段（確認排程狀態；2026-12-08 起排程已停用、改手動，`generated_at` 舊了就請使用者雙擊「檢查App更新.app」）。取出仍處於移除狀態的 App：
+1. **讀清冊（C0）**：先讀 `App更新檢查/MEMORY.md` 末段（確認排程狀態；2026-12-08 起排程已停用、改手動，`generated_at` 舊了就請使用者雙擊「檢查App更新.app」）。取出仍處於移除狀態、且還沒確認乾淨的 App（沒有輸出就代表不必查）：
    ```
    python3 - <<'EOF'
-   import json; rem={}
-   for l in open('inventory_changes.jsonl'):
-       r=json.loads(l); k=r.get('bundle_id') or r.get('name')
+   import json,os
+   def load(p): return [json.loads(l) for l in open(p) if l.strip()] if os.path.exists(p) else []
+   rem={}
+   for r in load('inventory_changes.jsonl'):
+       k=r.get('bundle_id') or r.get('name')
        if r['change']=='removed': rem[k]=r
-       elif r['change']=='added' and k in rem: rem.pop(k)
-   for k,r in rem.items(): print(r['date'][:10], r.get('name'), k)
+       elif r['change']=='added': rem.pop(k,None)
+   done={(r['key'],r['removed_date']) for r in load('residue_cleared.jsonl')}
+   for k,r in rem.items():
+       if (k,r['date']) not in done: print(r['date'], r.get('name'), k)
    EOF
    ```
    再用 `find ~/Library/<各子資料夾> -maxdepth 1 -iname "*<關鍵字>*"` 加 `du -sh`、`stat -f %Sm` 掃殘留，家目錄的 `~/.<app>` 一起查。
