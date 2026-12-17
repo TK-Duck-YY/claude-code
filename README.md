@@ -30,6 +30,7 @@ ERRORS.md    試錯紀錄
 | hotel-search | Amex FHR 與 IHG 飯店房價與會員福利查詢 |
 | webforms-playwright-scraper | ASP.NET WebForms 內部系統的 Playwright 爬蟲建置 |
 | my-writing-style | 擁有者的寫作風格檔，代擬信件與文字時比照其語氣與格式 |
+| autocad-dwg-edit | 在 Mac 上修改 AutoCAD 圖檔（DWG）副本，逐一比對物件並輸出前後對照圖 |
 
 ## 開源 skill（forks/）
 
