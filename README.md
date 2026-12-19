@@ -25,7 +25,7 @@ ERRORS.md    試錯紀錄
 | pdf-to-jpeg | PDF 逐頁轉 JPEG |
 | quarterly-ohs-law-compliance-check | 每季職安衛法規查核與紀錄表產出 |
 | mac-health-check | M1 MacBook Pro 資源、硬碟、電池健康檢查 |
-| route-navigator | 開車／重機／大眾運輸導航，附 Apple 與 Google 地圖連結 |
+| route-navigator | 開車／重機／大眾運輸導航，附 Apple 與 Google 地圖連結，台灣路線附沿途天氣 |
 | transit-route-links | 旅行時大眾運輸路線查詢（已由 route-navigator 取代） |
 | hotel-search | Amex FHR 與 IHG 飯店房價與會員福利查詢 |
 | webforms-playwright-scraper | ASP.NET WebForms 內部系統的 Playwright 爬蟲建置 |
