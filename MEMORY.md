@@ -123,3 +123,8 @@
 **決定**：台灣開車、重機路線每次附天候城市連結（熱門路線附 /r/ 專頁）；使用者明確要求時才用內建瀏覽器代查沿途降雨與最乾出發時段。
 **原因**：該網站沒有 API，也不能用網址帶入自訂起訖點；只附連結不算整合，每次都代查又太慢，而且 iPhone 上桌面 app 不一定開著。
 **放棄的選項**：只附連結（整合度太低）；改用內建天氣工具逐點自查（不確定有沒有逐小時預報，精細度不如天候城市）。
+
+## 2026-12-21 新增 mac-local/：只能在 Mac 本機 Claude Code 執行的 skill（修改者：Claude）
+**決定**：需要在 Mac 上直接執行指令的 skill 改放 `mac-local/`，只同步到 Mac 本機 Claude Code，不上傳到帳號；帳號端改放由 `tools/skill-checks/make_stub.py` 產生的轉介版（觸發詞相同，只提示改到 Claude Code 執行）。新增 `tools/skill-checks/check.py` 與 GitHub Actions，每個 PR 自動檢查：資料夾名稱與 `name` 相同、`mac-local/` 以外沒有 Mac 專用指令、沒有寫死的機密。第一個搬入的是 autocad-dwg-edit；mac-health-check 內容要一併改寫，另開 PR 處理，暫列為警告。
+**原因**：Chat／Cowork 的 device_bash 與 computer-use 跑不了 Mac 指令，以前要嘛失敗、要嘛請使用者自己貼指令；多個 AI 共同維護，只靠文字規則容易漏，需要自動檢查擋下。資料夾就是唯一依據，不另外維護清單；轉介版每次重新產生，不會跟完整版不一致。
+**放棄的選項**：只在 skill 開頭加環境檢查（是軟性指示，不保證擋住）；只分開存放、不留轉介版（在 Chat 說錯地方時沒有任何提示）；手寫轉介版（要維護兩份，容易不一致）；在 frontmatter 加自訂欄位標記（不確定 claude.ai 上傳時是否接受）；只靠 `CLAUDECODE` 環境變數判斷（網頁版 Claude Code 跑在雲端，必須加上 `uname` 為 Darwin）。

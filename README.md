@@ -6,7 +6,9 @@
 
 ```
 skills/      自建 skill
+mac-local/   只能在 Mac 本機 Claude Code 執行的 skill（不上傳到帳號，帳號端放轉介版）
 forks/       取自開源專案的 skill（保留原授權檔）
+tools/       獨立程式；tools/skill-checks/ 是倉庫自動檢查
 AGENTS.md    AI 協作者共同規則
 MEMORY.md    決策紀錄
 ERRORS.md    試錯紀錄
@@ -30,6 +32,13 @@ ERRORS.md    試錯紀錄
 | hotel-search | Amex FHR 與 IHG 飯店房價與會員福利查詢 |
 | webforms-playwright-scraper | ASP.NET WebForms 內部系統的 Playwright 爬蟲建置 |
 | my-writing-style | 擁有者的寫作風格檔，代擬信件與文字時比照其語氣與格式 |
+
+## Mac 本機 skill（mac-local/）
+
+只在 Mac 本機的 Claude Code 執行；帳號端放轉介版（`tools/skill-checks/make_stub.py` 產生）。
+
+| Skill | 用途 |
+|---|---|
 | autocad-dwg-edit | 在 Mac 上修改 AutoCAD 圖檔（DWG）副本，逐一比對物件並輸出前後對照圖 |
 
 ## 開源 skill（forks/）

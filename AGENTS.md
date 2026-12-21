@@ -9,14 +9,28 @@
 ## 2. 目錄結構
 ```
 skills/<skill-name>/     自建 skill
+mac-local/<skill-name>/  只能在 Mac 本機 Claude Code 執行的自建 skill（見下方說明）
 forks/<skill-name>/      取自開源專案的 skill（必須保留原作者 LICENSE）
 tools/<tool-name>/       獨立程式（排程工具等），不是 skill
+tools/skill-checks/      倉庫自動檢查與轉介版產生腳本
+.github/workflows/       GitHub 自動檢查設定
 AGENTS.md                本檔
 README.md                繁中目錄，新增或刪除 skill／工具時同步更新
 MEMORY.md                決策紀錄
 ERRORS.md                試錯紀錄
 ```
 - 資料夾名稱用小寫英文加連字號（kebab-case），必須與 `SKILL.md` 的 `name` 相同。
+
+### mac-local/：只能在 Mac 本機執行的 skill
+- **判斷標準**：skill 需要在擁有者的 Mac 上直接執行指令（例如 `sudo`、`mo`、`tccutil`、`pmset`、`osascript`、`launchctl`、`diskutil`、`/Applications/`、AutoCAD 命令列引擎）。只用 Python 處理檔案、在雲端容器就能跑的 skill 不算，留在 `skills/`。
+- **只同步到 Mac 本機 Claude Code 的 `~/.claude/skills/`，不上傳到 claude.ai 帳號。**
+- 帳號端改放「轉介版」：用 `python3 tools/skill-checks/make_stub.py mac-local/<skill-name>` 產生，觸發詞和完整版相同，內容只告訴使用者要改到 Claude Code 執行。轉介版不存進倉庫。
+- 完整版的第 0 步要先確認執行環境（`uname` 為 Darwin、在 Claude Code 裡），不符合就停下並說明。
+
+### 自動檢查
+- 每個 PR 都會由 GitHub Actions 執行 `tools/skill-checks/check.py`：資料夾名稱與 `name` 是否相同、`mac-local/` 以外的 skill 有沒有用到 Mac 專用指令、整個倉庫有沒有寫死的密碼或金鑰。
+- 推送前可先在本機執行 `python3 tools/skill-checks/check.py`。檢查失敗的 PR 不得合併。
+- 某一行確定沒問題（例如只是說明文字提到指令名稱）時，在該行加上 `skill-check: ignore`，並在 PR 說明中解釋原因。
 
 ## 3. SKILL.md 格式
 每個 skill 資料夾必須有 `SKILL.md`，開頭為 YAML frontmatter：

@@ -25,6 +25,17 @@ description: 在 Mac 上直接修改 AutoCAD 圖檔（.dwg／.dxf），用 AutoC
 
 ## 流程
 
+### 0. 確認執行環境
+
+這個 skill 只能在 Mac 本機的 Claude Code 執行。先跑：
+
+```
+uname -s; echo "CLAUDECODE=${CLAUDECODE:-無}"; command -v uv || echo "沒有 uv"
+```
+
+- `uname` 不是 `Darwin`，或 `CLAUDECODE` 顯示「無」：代表不在 Mac 本機的 Claude Code（例如雲端或 Chat／Cowork 的容器）。停下來，請使用者改到 Mac 的 Claude Code 執行，不要用其他方式代做。
+- 沒有 `uv`：請使用者先安裝，再繼續。
+
 ### 1. 確認來源
 
 - 看原檔旁邊有沒有同名的 `.dwl`／`.dwl2`。有就表示檔案正開著，未存檔的修改讀不到，要在回報時提醒使用者。不要操作或關閉使用者開著的 AutoCAD。
