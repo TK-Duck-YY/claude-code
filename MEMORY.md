@@ -128,3 +128,11 @@
 **決定**：需要在 Mac 上直接執行指令的 skill 改放 `mac-local/`，只同步到 Mac 本機 Claude Code，不上傳到帳號；帳號端改放由 `tools/skill-checks/make_stub.py` 產生的轉介版（觸發詞相同，只提示改到 Claude Code 執行）。新增 `tools/skill-checks/check.py` 與 GitHub Actions，每個 PR 自動檢查：資料夾名稱與 `name` 相同、`mac-local/` 以外沒有 Mac 專用指令、沒有寫死的機密。第一個搬入的是 autocad-dwg-edit；mac-health-check 內容要一併改寫，另開 PR 處理，暫列為警告。
 **原因**：Chat／Cowork 的 device_bash 與 computer-use 跑不了 Mac 指令，以前要嘛失敗、要嘛請使用者自己貼指令；多個 AI 共同維護，只靠文字規則容易漏，需要自動檢查擋下。資料夾就是唯一依據，不另外維護清單；轉介版每次重新產生，不會跟完整版不一致。
 **放棄的選項**：只在 skill 開頭加環境檢查（是軟性指示，不保證擋住）；只分開存放、不留轉介版（在 Chat 說錯地方時沒有任何提示）；手寫轉介版（要維護兩份，容易不一致）；在 frontmatter 加自訂欄位標記（不確定 claude.ai 上傳時是否接受）；只靠 `CLAUDECODE` 環境變數判斷（網頁版 Claude Code 跑在雲端，必須加上 `uname` 為 Darwin）。
+
+## 2026-12-30 route-navigator 自動查即時路況與沿路加油站，天候城市改用自訂起訖點連結（修改者：Claude）
+**決定**：開車路線每次用 google-maps 工具查即時車程，約 10 公里以上再查沿路加油站與繞路時間；天候城市優先附帶入起訖點的 `#q=` 連結，經過山路時附山路公告頁。細節移到 `references/live-traffic-fuel.md` 與 `references/tianhou.md`。
+**原因**：
+- 原規則寫「拿不到即時路況」，使用者不指定工具就不會查。
+- 沿路搜尋一次約只回 5 筆且集中在起點，起點附近的繞路時間也會高估，所以要分段搜尋，再用停靠點車程相減核算。
+- 更正 2026-12-19 的紀錄：天候城市其實可以用網址帶入自訂起訖點（實測開車、重機可用）。格式沒有官方文件，失效時退回固定路線或首頁。
+**放棄的選項**：直接呼叫天候城市 `/api/`（robots.txt 禁止）；把山路公告內容寫進 skill（每天會變）；重機直接用汽車車程（可能走國道，違規）。
