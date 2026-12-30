@@ -30,7 +30,7 @@ softwareupdate -l; tmutil listlocalsnapshots /; ls ~/Library/LaunchAgents /Libra
 ```
 限制：`Metadata`、`Mail`、`Containers`、`Cookies` 受 macOS 保護，`du` 會讀到 32K／48M 這種假數字或直接被擋；這幾項要用 Finder 看，看不到就標「沒取得」，不要用假數字評分。
 
-流程：第一部分 CPU／記憶體 → 第二部分 硬碟 → 第三部分 電池與維護 → 第四部分 mo optimize 預覽（有裝 mo 時）→ 評分回報 → 完整健檢時一併做 Path C 的殘留盤點，並執行例行的「預覽程式暫存清理」（第二部分第 6 點）。使用者只要清殘留時直接走 Path C。
+流程：第一部分 CPU／記憶體 → 第二部分 硬碟 → 第三部分 電池與維護 → 第四部分 mo optimize 與 mo clean 預覽（有裝 mo 時）→ 評分回報 → 完整健檢時一併做 Path C 的殘留盤點，並執行例行的「預覽程式暫存清理」（第二部分第 6 點）。使用者只要清殘留時直接走 Path C。
 
 開始前用 `computer_resolve_access` → `computer_request_access` 一次申請活動監視器、系統設定、Finder（第三部分需要時再加「系統資訊」）。使用者偏好背景模式：一律用 `computer_app_*`，不拿整個螢幕。
 
@@ -89,7 +89,11 @@ softwareupdate -l; tmutil listlocalsnapshots /; ls ~/Library/LaunchAgents /Libra
 3. 「系統資訊」App：硬體 → 電源 看「循環計數」；儲存裝置 看「S.M.A.R.T. 狀態」。這條路尚未實測，第一次使用時確認欄位位置，取不到就標「這項沒取得」。
 4. 開機天數在畫面上看不到。需要時請使用者在 Terminal 跑 `uptime` 貼回；不跑就該項不計分。
 
-## 第四部分：mo optimize 預覽（2026-12-10 決定）
+---
+
+## 第四部分：mo optimize 與 mo clean 預覽（optimize 2026-12-10、clean 2026-12-30 決定）
+
+### 4A. mo optimize
 
 完整健檢時，只要有裝 mo（`/usr/local/bin/mo`，實際程式在 `~/.config/mole`），就由我預覽、使用者自己執行：
 
@@ -102,7 +106,23 @@ softwareupdate -l; tmutil listlocalsnapshots /; ls ~/Library/LaunchAgents /Libra
 
 否決：由我代為執行（sudo 步驟會失敗，也違反安全界線）；只在有症狀時才提（會錯過可優化的項目）。
 
----
+### 4B. mo clean（2026-12-30 使用者指定納入完整健檢）
+
+它清的是快取、記錄檔、開發工具暫存，以及已移除 App 的殘留（閒置 30 天以上）。同樣由我預覽、使用者自己執行。
+
+0. **先看使用者上次自己清的時間與量**：`grep -E "clean run=.*session ended" ~/Library/Logs/mole/operations.log | tail -n 5`。使用者平常就會自己手動跑（2026-12-14 到 12-30 共 11 次，每次 257 MB–2.82 GB）。上次清理在 2 天內就寫「上次 X 日已清 Y，不必再跑」。
+1. 我在 Bash 跑 `mo clean --dry-run < /dev/null`（去顏色碼同 4A），再讀 `~/.config/mole/clean-list.txt`，裡面有每個路徑與大小。
+2. **這兩點每次都要顧到（1.78.0 版 README 與程式碼確認）**：
+   - **永久刪除，不進垃圾桶**，刪了不能放回。
+   - **預設會直接清空垃圾桶**（終端機有「完全取用磁碟」權限時）。這會跳過「先看過再清空」，預覽程式暫存與 Path C 剛移進去的項目會一起消失。預覽出現 `Trash · skipped, grant Full Disk Access` 只代表我這邊讀不到，使用者的終端機可能有權限，不能當成不會清。
+   - 保留垃圾桶的做法：使用者跑一次 `mo clean --whitelist`，勾選 Trash 後按 Enter 儲存，之後都有效。檢查 `~/.config/mole/whitelist` 有沒有 `.Trash` 就知道設了沒。**不要手寫這個檔**：檔案一存在就會取代選用的預設保護項目，要從選單存才會一併帶入。
+3. 逐條核對 `clean-list.txt`：出現 Path C 禁區、仍在使用的 App 的資料（不是快取），或「App leftovers」有任何項目，就點名列出、先過 C1 的安裝檢查，確認前不建議執行。
+4. **我的預覽一定比使用者手動執行少，不能拿來當實際可清量**：我沒有 sudo（看不到系統記錄與診斷檔）、讀不到垃圾桶，而且 Claude 正在執行，它的快取會被跳過（2026-12-30 手動那次單是 Claude 快取就 285 MB）。回報時寫「至少 X MB」，並列出結尾 `Skipped in this preview` 的 App。
+5. 建議時機：距離上次清理超過 7 天，或可用空間低於 20%，或預覽達 500 MB 以上。都不符合就寫一句帶過；快取會自己長回來，不必天天清。
+6. 執行順序：使用者先看過垃圾桶（或已設定保留）→ 關掉預覽中被跳過的 App → 使用者自己在 Terminal 跑 `mo clean`。做完我用 `df -h` 比對前後可用空間。
+7. **我不直接執行 `mo clean`**：它是永久刪除，又含 sudo 步驟。這一項不計分。
+
+否決：由我代為執行；只憑我的預覽大小判斷值不值得跑（2026-12-30 我預覽 61.4 MB 就說不必跑，但使用者 5 分鐘前才手動清掉 719.3 MB，判斷依據錯誤）。
 
 ## 評分規則
 
@@ -157,8 +177,9 @@ done
 - **電池最大容量 <80%** → 說明損耗屬正常現象；若已影響續航才考慮送修。
 - **第三方開機項目多** → 點名列出，建議使用者到「系統設定 → 一般 → 登入項目」停用不需要的，不要直接修改檔案。
 - **閒置時有程序持續高 CPU** → 點名該程序，建議結束或進一步查原因。
-- **`mo optimize --dry-run` 顯示有可套用的項目** → 列出項目與要先關的 App，給使用者 `mo optimize` 讓他自己執行。
 - **發現已刪除 App 的殘留（檔案、LaunchAgents、隱私權限項目）** → 進入 Path C。
+- **`mo optimize --dry-run` 顯示有可套用的項目** → 列出項目與要先關的 App，給使用者 `mo optimize` 讓他自己執行。
+- **`mo clean --dry-run` 符合 4B 的建議時機** → 先確認垃圾桶已看過或已設定保留，再給使用者 `mo clean` 讓他自己執行。
 
 ## 清理流程
 
@@ -187,7 +208,7 @@ uptime; pmset -g batt | head -n 2; system_profiler SPPowerDataType 2>/dev/null |
 
 判讀：`Maximum Capacity` 是耗損指標，`Condition: Normal` 是好的，出現「Service Recommended」是 🔴；SMART 顯示 `Verified` 才算健康，其他一律 🔴。
 
-**mo（mole，github.com/tw93/mole）**：`mo optimize` 的預覽依第四部分，有裝 mo 就納入健檢；其他 mo 指令只有使用者自己提到 mo/mole 時才用。請他自己跑預覽指令並把結果貼回：`mo status`、`mo analyze`、`mo clean --dry-run`、`mo uninstall --dry-run`、`mo purge --dry-run`、`mo installer --dry-run`。真正會刪除或改動系統的指令（`mo clean`、`mo uninstall`、`mo purge`、`mo installer`、`mo optimize`、`mo remove`）只列出來讓使用者自己決定要不要執行。使用者沒裝 mo 就不主動推薦。
+**mo（mole，github.com/tw93/mole）**：`mo optimize` 與 `mo clean` 的預覽依第四部分，有裝 mo 就納入健檢；其他 mo 指令只有使用者自己提到 mo/mole 時才用。請他自己跑預覽指令並把結果貼回：`mo status`、`mo analyze`、`mo uninstall --dry-run`、`mo purge --dry-run`、`mo installer --dry-run`。真正會刪除或改動系統的指令（`mo clean`、`mo uninstall`、`mo purge`、`mo installer`、`mo optimize`、`mo remove`）只列出來讓使用者自己決定要不要執行。使用者沒裝 mo 就不主動推薦。
 
 ---
 
