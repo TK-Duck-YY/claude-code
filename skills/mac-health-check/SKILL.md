@@ -17,7 +17,7 @@ description: "當使用者說電腦（M1 MacBook Pro 2020, 8GB 統一記憶體�
 
 - **computer-use 背景工具（`computer_app_*`）**：看與操作活動監視器、系統設定、系統資訊、Finder；Path C 保護區的刪除也靠它。限制：Terminal 是 click 層級，不能打字；瀏覽器唯讀。
 - **device_bash**：在 Linux 虛擬機裡讀寫使用者授權的資料夾（`~/Library` 等），適合用 `ls`、`du`、`rm` 掃描與刪除殘留。**不能**執行 macOS 指令（`pmset`、`system_profiler`、`mo`、`brew` 都跑不了），也看不到 `/Applications`。
-- **使用者自己在 Terminal（或 Claude Code）執行**：只有 macOS 指令才拿得到的數據、mo、brew。我列出完整指令讓他複製貼上，再解讀他貼回的結果。不要嘗試用 computer-use 在 Terminal 打字。
+- **使用者自己在 Terminal（或 Claude Code）執行**：只有 macOS 指令才拿得到的數據、mo、brew（`mo clean` 例外，見 4B 第 6 點）。我列出完整指令讓他複製貼上，再解讀他貼回的結果。不要嘗試用 computer-use 在 Terminal 打字。
 
 **在 Claude Code（桌面版 Code 分頁）執行時（2026-12-09 實測）**：Bash 直接跑在 macOS 上，不是 Linux 虛擬機，所以上面「使用者自己執行」那類唯讀指令由我直接跑，不必請使用者貼回。三個部分都能只靠 Bash 完成，不需要 computer-use：
 ```
@@ -91,7 +91,7 @@ softwareupdate -l; tmutil listlocalsnapshots /; ls ~/Library/LaunchAgents /Libra
 
 ---
 
-## 第四部分：mo optimize 與 mo clean 預覽（optimize 2026-12-10、clean 2026-12-30 決定）
+## 第四部分：mo optimize 與 mo clean 預覽（optimize 2026-12-10、clean 2026-12-30 決定，12-31 改為確認後由我啟動）
 
 ### 4A. mo optimize
 
@@ -108,7 +108,7 @@ softwareupdate -l; tmutil listlocalsnapshots /; ls ~/Library/LaunchAgents /Libra
 
 ### 4B. mo clean（2026-12-30 使用者指定納入完整健檢）
 
-它清的是快取、記錄檔、開發工具暫存，以及已移除 App 的殘留（閒置 30 天以上）。同樣由我預覽、使用者自己執行。
+它清的是快取、記錄檔、開發工具暫存，以及已移除 App 的殘留（閒置 30 天以上）。**由我預覽，使用者確認後由我在終端機分頁啟動**（2026-12-31 使用者決定；4A 的 `mo optimize` 不變，仍由使用者自己執行）。
 
 0. **先看使用者上次自己清的時間與量**：`grep -E "clean run=.*session ended" ~/Library/Logs/mole/operations.log | tail -n 5`。使用者平常就會自己手動跑（2026-12-14 到 12-30 共 11 次，每次 257 MB–2.82 GB）。上次清理在 2 天內就寫「上次 X 日已清 Y，不必再跑」。
 1. 我在 Bash 跑 `mo clean --dry-run < /dev/null`（去顏色碼同 4A），再讀 `~/.config/mole/clean-list.txt`，裡面有每個路徑與大小。
@@ -119,10 +119,18 @@ softwareupdate -l; tmutil listlocalsnapshots /; ls ~/Library/LaunchAgents /Libra
 3. 逐條核對 `clean-list.txt`：出現 Path C 禁區、仍在使用的 App 的資料（不是快取），或「App leftovers」有任何項目，就點名列出、先過 C1 的安裝檢查，確認前不建議執行。
 4. **我的預覽一定比使用者手動執行少，不能拿來當實際可清量**：我沒有 sudo（看不到系統記錄與診斷檔）、讀不到垃圾桶，而且 Claude 正在執行，它的快取會被跳過（2026-12-30 手動那次單是 Claude 快取就 285 MB）。回報時寫「至少 X MB」，並列出結尾 `Skipped in this preview` 的 App。
 5. 建議時機：距離上次清理超過 7 天，或可用空間低於 20%，或預覽達 500 MB 以上。都不符合就寫一句帶過；快取會自己長回來，不必天天清。
-6. 執行順序：使用者先看過垃圾桶（或已設定保留）→ 關掉預覽中被跳過的 App → 使用者自己在 Terminal 跑 `mo clean`。做完我用 `df -h` 比對前後可用空間。
-7. **我不直接執行 `mo clean`**：它是永久刪除，又含 sudo 步驟。這一項不計分。
+6. **執行流程（每次都要重新確認，上次的同意不沿用）**：
+   1. 回報預覽結果（至少 X MB、主要項目、被跳過的 App），並說明這是永久刪除。垃圾桶沒有設定保留時，提醒使用者先看一眼垃圾桶；這次健檢剛移進去的項目要點名。
+   2. 問一句「要我現在執行 mo clean 嗎？」，等使用者在對話中明確同意。沒有同意、或只是回覆別的事，就不執行。
+   3. 用 `mcp__terminal__run_in_terminal` 開一個分頁（title「mo clean」）執行 `mo clean`，**不加任何參數**，並附上分頁連結請使用者過去操作。
+   4. 出現「System caches need sudo」時由使用者自己選：Enter 繼續並輸入密碼／Touch ID、空白鍵跳過系統快取、Esc 取消。我不代按、不代輸入密碼，也不用 `sudo -v` 等方式先取得權限。
+   5. 跑完用 `read_terminal` 讀結果，再查 `operations.log` 最後一筆 `clean run` 與 `df -h`，回報實際清掉的項目數、大小與可用空間變化。
+   - 不要用 Bash 直接跑 `mo clean`：使用者看不到過程，也無法選擇系統快取要不要清。
+   - 沒有終端機工具的環境（例如 Cowork）就給使用者 `mo clean` 讓他自己執行。
+7. `mo clean` 不會先開 whitelist，會直接清理；`mo clean --whitelist` 是獨立的設定指令，只在使用者想永遠保留垃圾桶時才提，不是執行前的必要步驟。
+8. 這一項不計分。
 
-否決：由我代為執行；只憑我的預覽大小判斷值不值得跑（2026-12-30 我預覽 61.4 MB 就說不必跑，但使用者 5 分鐘前才手動清掉 719.3 MB，判斷依據錯誤）。
+否決：只預覽、完全由使用者自己執行（2026-12-30 的做法，不符合使用者「排進健檢程序」的原意）；不經確認就自動執行（永久刪除又會清空垃圾桶，而我讀不到垃圾桶內容）；只憑我的預覽大小判斷值不值得跑（2026-12-30 我預覽 61.4 MB 就說不必跑，但使用者 5 分鐘前才手動清掉 719.3 MB，判斷依據錯誤）。
 
 ## 評分規則
 
@@ -179,7 +187,7 @@ done
 - **閒置時有程序持續高 CPU** → 點名該程序，建議結束或進一步查原因。
 - **發現已刪除 App 的殘留（檔案、LaunchAgents、隱私權限項目）** → 進入 Path C。
 - **`mo optimize --dry-run` 顯示有可套用的項目** → 列出項目與要先關的 App，給使用者 `mo optimize` 讓他自己執行。
-- **`mo clean --dry-run` 符合 4B 的建議時機** → 先確認垃圾桶已看過或已設定保留，再給使用者 `mo clean` 讓他自己執行。
+- **`mo clean --dry-run` 符合 4B 的建議時機** → 提醒看過垃圾桶，問使用者要不要執行；同意後依 4B 第 6 點由我啟動。
 
 ## 清理流程
 
@@ -187,8 +195,8 @@ done
 2. 每項建議若對應具體指令，**先把完整指令顯示給使用者**。
 3. 分四類處理：
    - **例行執行，不必再問**：預覽程式暫存清理（第二部分第 6 點），只移到垃圾桶。
-   - **使用者同意後我可執行**：Path C 中使用者已確認的已刪除 App 殘留；結束確認過的殘留小寫 `claude` 程序。
-   - **只列清單與指令，由使用者自己執行**：清空垃圾桶、刪除快取資料夾或使用者檔案、刪除 Downloads 內檔案、停用登入項目、安裝系統更新、解除安裝仍在使用的 App、移除隱私權限項目、處理 Spotlight 索引暫存、所有 `brew` 與 `mo` 指令。
+   - **使用者同意後我可執行**：Path C 中使用者已確認的已刪除 App 殘留；結束確認過的殘留小寫 `claude` 程序；`mo clean`（依 4B 第 6 點，每次都要確認）。
+   - **只列清單與指令，由使用者自己執行**：清空垃圾桶、刪除快取資料夾或使用者檔案、刪除 Downloads 內檔案、停用登入項目、安裝系統更新、解除安裝仍在使用的 App、移除隱私權限項目、處理 Spotlight 索引暫存、所有 `brew` 指令，以及 `mo clean` 以外會改動系統的 `mo` 指令。
    - **絕對不做**：sudo／提權、刪除系統檔案、磁碟或分割區操作。
 4. 執行後回報實際變化（例如釋出多少空間），並重新檢查一次確認。
 
@@ -208,7 +216,7 @@ uptime; pmset -g batt | head -n 2; system_profiler SPPowerDataType 2>/dev/null |
 
 判讀：`Maximum Capacity` 是耗損指標，`Condition: Normal` 是好的，出現「Service Recommended」是 🔴；SMART 顯示 `Verified` 才算健康，其他一律 🔴。
 
-**mo（mole，github.com/tw93/mole）**：`mo optimize` 與 `mo clean` 的預覽依第四部分，有裝 mo 就納入健檢；其他 mo 指令只有使用者自己提到 mo/mole 時才用。請他自己跑預覽指令並把結果貼回：`mo status`、`mo analyze`、`mo uninstall --dry-run`、`mo purge --dry-run`、`mo installer --dry-run`。真正會刪除或改動系統的指令（`mo clean`、`mo uninstall`、`mo purge`、`mo installer`、`mo optimize`、`mo remove`）只列出來讓使用者自己決定要不要執行。使用者沒裝 mo 就不主動推薦。
+**mo（mole，github.com/tw93/mole）**：`mo optimize` 與 `mo clean` 的預覽依第四部分，有裝 mo 就納入健檢；其他 mo 指令只有使用者自己提到 mo/mole 時才用。請他自己跑預覽指令並把結果貼回：`mo status`、`mo analyze`、`mo uninstall --dry-run`、`mo purge --dry-run`、`mo installer --dry-run`。`mo clean` 依 4B 第 6 點，確認後由我啟動；其他會刪除或改動系統的指令（`mo uninstall`、`mo purge`、`mo installer`、`mo optimize`、`mo remove`）只列出來讓使用者自己決定要不要執行。使用者沒裝 mo 就不主動推薦。
 
 ---
 
@@ -345,8 +353,8 @@ Bash 直接跑在 macOS 上，看得到 `/Applications`，也讀得到 `Applicat
 
 ## 安全界線（全部適用）
 
-- **絕對不要**自己清空垃圾桶，或在使用者確認清單前刪除任何檔案。只有兩個例外：(1) Path C：使用者確認清單後，已刪除 App 的殘留可以由我刪除（一般位置永久刪除、保護區與終端機工具設定資料夾移到垃圾桶）；(2) 預覽程式暫存（第二部分第 6 點）：使用者已長期同意，由我移到垃圾桶，不永久刪除。使用者自己的文件、Downloads、快取資料夾仍只列清單、由使用者動手。
-- **絕對不要**使用 sudo 或任何需要提權的指令。
+- **絕對不要**自己清空垃圾桶，或在使用者確認清單前刪除任何檔案。只有三個例外：(1) Path C：使用者確認清單後，已刪除 App 的殘留可以由我刪除（一般位置永久刪除、保護區與終端機工具設定資料夾移到垃圾桶）；(2) 預覽程式暫存（第二部分第 6 點）：使用者已長期同意，由我移到垃圾桶，不永久刪除；(3) `mo clean`：使用者看過預覽並在當次對話明確同意後，由我在終端機分頁啟動（4B 第 6 點），它會永久刪除快取，也可能清空垃圾桶。使用者自己的文件、Downloads、快取資料夾仍只列清單、由使用者動手。
+- **絕對不要**使用 sudo 或任何需要提權的指令。`mo clean` 途中的系統快取步驟由使用者自己決定並驗證，我不代按。
 - 輸入密碼、Touch ID 驗證一律由使用者自己做。
 - 結束背景程序（如異常殘留的小寫 `claude` CLI 程序）不算刪除資料，可以直接執行，但僅限確認過是單純殘留程序、不是使用者正在用的工作階段或 App 核心程序時才動手。
 - 若無法判斷某個項目是垃圾還是正在使用中的資料，回報給使用者讓他自己決定，不要自作主張。
