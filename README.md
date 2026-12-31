@@ -32,6 +32,7 @@ ERRORS.md    試錯紀錄
 | hotel-search | Amex FHR 與 IHG 飯店房價與會員福利查詢 |
 | webforms-playwright-scraper | ASP.NET WebForms 內部系統的 Playwright 爬蟲建置 |
 | my-writing-style | 擁有者的寫作風格檔，代擬信件與文字時比照其語氣與格式 |
+| session-wrapup | 對話收尾維護：skill 有更新就直接開 PR 上傳；精簡過長的 MEMORY／ERRORS 前先確認 |
 
 ## Mac 本機 skill（mac-local/）
 
